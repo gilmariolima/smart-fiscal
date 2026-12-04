@@ -75,6 +75,8 @@ const rotas = createHashRouter([
       { index: true, element: <Inicio /> },
       { path: 'capturar', element: <Capturar /> },
       { path: 'capturar/:modelo', element: <Capturar /> },
+      { path: 'capturar/nfe/saidas', element: <Capturar /> },
+      { path: 'capturar/nfe/saidas/:cnpj', element: <Capturar /> },
       { path: 'capturar/:modelo/novas/:cnpj', element: <NotasNovas /> },
       // Empresa → ano → mês → tipo (NF-e | NFS-e | CT-e): a mesma ordem das pastas no disco e do ZIP
       { path: 'notas', element: <NotasRaiz /> },

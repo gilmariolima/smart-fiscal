@@ -3604,3 +3604,38 @@ a.botao-icone {
 .cartao-procurador .apagado {
   margin: 0 0 12px;
 }
+
+/* Capturar → NF-e: abas Entradas / Saídas e a lista das saídas */
+.abas-nfe {
+  margin: -8px 0 16px;
+}
+
+.saidas-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+}
+
+.saidas-meses {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.saidas-meses .campo {
+  margin: 0;
+}
+
+.saidas-situacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.saidas-situacao .busca-barra {
+  width: 120px;
+  flex: none;
+}

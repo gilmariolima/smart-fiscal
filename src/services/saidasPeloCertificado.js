@@ -224,6 +224,33 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     }, 'pedido')
   }
 
+  /**
+   * Buscar o mesmo período de várias empresas (Capturar → NF-e → Saídas): cada uma entra na espera, em todas as
+   * séries, e a procura roda uma por vez. Responde na hora; empresa que não pode ou que já tem o pedido é recusada sozinha.
+   */
+  function pedirVarios({ clienteIds, de, ate }) {
+    if (parando) throw new Error('O app está fechando.')
+    const recusadas = []
+    let naFila = 0
+    for (const clienteId of clienteIds) {
+      try {
+        const v = validarPedido({ clienteId, de, ate })
+        if (pedidosSql.ativoNoPeriodo.get(v.cliente.id, de, ate)) throw new Error('Já existe um pedido igual em andamento.')
+        pedidosSql.criar.run({ cliente_id: v.cliente.id, serie: 'auto', de, ate, primeiro: null, ultimo: null, situacao: 'na-espera', agora: agora().toISOString() })
+        naFila++
+      } catch (e) {
+        // Mês fora da janela vale para todas: não adianta seguir.
+        if (/últimos 6 meses|mês de Até/.test(e.message)) throw e
+        recusadas.push({ clienteId, motivo: e.message })
+      }
+    }
+    if (naFila) {
+      if (emCurso) procuraPendente = tipoEmCurso !== 'procura' || procuraPendente
+      else setImmediate(() => procurar().catch((e) => logger.warn('Saídas por período falharam', { erro: e.message })))
+    }
+    return { naFila, recusadas }
+  }
+
   const excluirPeriodo = (id) => pedidosSql.excluir.run(id).changes > 0
 
   function listarPeriodos() {
@@ -341,7 +368,7 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     return emCurso || Promise.resolve()
   }
 
-  return { listar, procurar, parar, rodando: () => !!emCurso, janela, pedirPeriodo, excluirPeriodo, retomarPeriodo, listarPeriodos }
+  return { listar, procurar, parar, rodando: () => !!emCurso, janela, pedirPeriodo, pedirVarios, excluirPeriodo, retomarPeriodo, listarPeriodos }
 }
 
 module.exports = { criarSaidas }

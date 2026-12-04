@@ -2507,6 +2507,18 @@ test('saídas por período: tentar de novo um pedido com erro', async (t) => {
   assert.equal((await pedir('/api/saidas/periodo/retomar', { method: 'POST', body: { id: 9999 } })).status, 404)
 })
 
+test('saídas por período de várias empresas: põe na espera e diz quem ficou de fora', async (t) => {
+  const { pedir } = await montar(t, { SAIDAS_INTERVALO_MS: '0' })
+  const hoje = new Date()
+  const mes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
+  const r = await pedir('/api/saidas/periodos', { method: 'POST', body: { cnpjs: [CNPJ_MOCK_OK, '99888777000166'], de: mes, ate: mes } })
+  assert.equal(r.status, 200, JSON.stringify(r.corpo))
+  assert.equal(r.corpo.naFila, 1)
+  assert.deepEqual(r.corpo.recusadas.map((x) => [x.cnpj, x.motivo]), [['99888777000166', 'Cliente não encontrado.']])
+  assert.equal((await pedir('/api/saidas/periodos', { method: 'POST', body: { cnpjs: [], de: mes, ate: mes } })).status, 400)
+  assert.equal((await pedir('/api/saidas/periodos', { method: 'POST', body: { cnpjs: [CNPJ_MOCK_OK], de: '2020-01', ate: mes } })).status, 400)
+})
+
 test('saídas por período: sem série, busca em todas as séries da empresa', async (t) => {
   const { pedir } = await montar(t, { SAIDAS_INTERVALO_MS: '0' })
   const hoje = new Date()

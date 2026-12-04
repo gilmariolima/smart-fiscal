@@ -710,6 +710,32 @@ function criarApp({ ctx, agendador, estoque, atualizacao, escolherPasta, exigirP
     }
     res.status(r.naEspera ? 202 : 200).json(r)
   })
+  // Várias empresas de uma vez (Capturar → NF-e → Saídas): todas entram na espera; responde na hora.
+  app.post('/api/saidas/periodos', (req, res) => {
+    exigirLocalBusca(req)
+    const cnpjs = Array.isArray(req.body?.cnpjs) ? [...new Set(req.body.cnpjs.map((c) => String(c).replace(/\D/g, '')))] : []
+    if (!cnpjs.length) throw new ErroHttp(400, 'Marque pelo menos uma empresa.')
+    const de = mesDoServico(req.body?.de)
+    const ate = mesDoServico(req.body?.ate)
+    const recusadas = []
+    const porId = new Map()
+    for (const cnpj of cnpjs) {
+      const c = sql.clientePorCnpj.get(cnpj)
+      if (c) porId.set(c.id, c)
+      else recusadas.push({ cnpj, nome: null, motivo: 'Cliente não encontrado.' })
+    }
+    let r
+    try {
+      r = ctx.saidas.pedirVarios({ clienteIds: [...porId.keys()], de, ate })
+    } catch (e) {
+      throw new ErroHttp(400, e.message)
+    }
+    for (const x of r.recusadas) {
+      const c = porId.get(x.clienteId)
+      recusadas.push({ cnpj: c.cnpj, nome: c.apelido || c.razao_social, motivo: x.motivo })
+    }
+    res.json({ naFila: r.naFila, recusadas })
+  })
   app.post('/api/saidas/periodo/retomar', (req, res) => {
     exigirLocalBusca(req)
     if (!ctx.saidas.retomarPeriodo(Number(req.body?.id) || 0)) throw new ErroHttp(404, 'Pedido com erro não encontrado.')

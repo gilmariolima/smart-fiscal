@@ -384,6 +384,28 @@ test('pedido sem série que entra na espera descobre as séries quando chega a v
   assert.ok(saidas.listarPeriodos().every((p) => p.situacao === 'concluido' && p.serie !== 'auto'))
 })
 
+// ---------- várias empresas de uma vez (Capturar → NF-e → Saídas) ----------
+
+test('buscar várias empresas põe todas na espera, responde na hora e a procura roda uma por vez', async (t) => {
+  const { db, id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([1, 100, '2607'], [101, 160, '2608']) } })
+  t.after(limpar)
+  const semCert = db.prepare("INSERT INTO clientes (cnpj, razao_social, uf, cert_arquivo, cert_senha_enc, cert_validade) VALUES ('11222333000181', 'A1 vencido', 'CE', 'v.pfx', 'a:b:c', '2026-01-01T00:00:00Z')").run().lastInsertRowid
+  const r = saidas.pedirVarios({ clienteIds: [id, semCert], de: '2608', ate: '2608' })
+  assert.equal(r.naFila, 1)
+  assert.deepEqual(r.recusadas.map((x) => x.clienteId), [semCert])
+  assert.match(r.recusadas[0].motivo, /A1 no prazo/)
+  assert.deepEqual(saidas.listarPeriodos().map((p) => [p.serie, p.situacao]), [['auto', 'na-espera']])
+  await new Promise((ok) => setImmediate(ok))
+  await esperarParar(saidas)
+  assert.equal(naFila(db).length, 60)
+  // Pedido igual em andamento é recusado empresa por empresa, sem derrubar as outras.
+  saidas.pedirVarios({ clienteIds: [id], de: '2607', ate: '2607' })
+  const de2 = saidas.pedirVarios({ clienteIds: [id], de: '2607', ate: '2607' })
+  assert.deepEqual([de2.naFila, de2.recusadas.length], [0, 1])
+  assert.match(de2.recusadas[0].motivo, /pedido igual/)
+  await esperarParar(saidas)
+})
+
 test('buscar de novo o mesmo período sem série, com ele em andamento, é recusado', async (t) => {
   const { id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([1, 100, 'antiga'], [101, 160, '2608']) } })
   t.after(limpar)

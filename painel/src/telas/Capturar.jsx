@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import Etiqueta from '../componentes/Etiqueta.jsx'
 import Interruptor from '../componentes/Interruptor.jsx'
+import Segmentado from '../componentes/Segmentado.jsx'
+import CapturarSaidas, { BASE_SAIDAS } from './CapturarSaidas.jsx'
 import SeloCertificado from '../componentes/SeloCertificado.jsx'
 import Pagina from '../layout/Pagina.jsx'
 import { useAoTerminarCaptura, useResumo } from '../layout/ResumoProvider.jsx'
@@ -439,21 +441,44 @@ function BuscaAutomatica({ aoErrar }) {
   )
 }
 
+// NF-e: Entradas (a captura de sempre) ou Saídas (busca por período pela SVRS).
+function AbasDaNfe({ saidas }) {
+  const navegar = useNavigate()
+  return (
+    <div className="abas-nfe">
+      <Segmentado
+        rotulo="NF-e de entrada ou de saída"
+        valor={saidas ? 'saidas' : 'entradas'}
+        onChange={(v) => navegar(v === 'saidas' ? BASE_SAIDAS : '/capturar/nfe')}
+        opcoes={[
+          { valor: 'entradas', rotulo: 'NF-e de entrada' },
+          { valor: 'saidas', rotulo: 'NF-e de saída' },
+        ]}
+      />
+    </div>
+  )
+}
+
 export default function Capturar() {
-  const { modelo } = useParams()
+  const { modelo, cnpj } = useParams()
+  const { pathname } = useLocation()
   const [erro, setErro] = useState(null)
+  const [trilha, setTrilha] = useState(undefined)
+  const saidas = pathname.startsWith(BASE_SAIDAS)
   // Abre já com a NF-e escolhida e a lista de clientes na tela.
-  const escolhido = MODELOS[modelo] && !MODELOS[modelo].emBreve ? modelo : 'nfe'
+  const escolhido = saidas ? 'nfe' : MODELOS[modelo] && !MODELOS[modelo].emBreve ? modelo : 'nfe'
   return (
     <Pagina
       titulo="Capturar"
-      subtitulo={`Clientes para capturar ${MODELOS[escolhido].rotulo}`}
-      acoes={<BuscaAutomatica aoErrar={setErro} />}
+      subtitulo={saidas ? 'Empresas para buscar NF-e de saída' : `Clientes para capturar ${MODELOS[escolhido].rotulo}`}
+      acoes={saidas ? undefined : <BuscaAutomatica aoErrar={setErro} />}
+      trilha={saidas ? trilha : undefined}
       erro={erro}
       aoFecharErro={() => setErro(null)}
     >
       <Cards escolhido={escolhido} />
-      <ListaDeClientes key={escolhido} modelo={escolhido} />
+      {escolhido === 'nfe' && <AbasDaNfe saidas={saidas} />}
+      {saidas ? <CapturarSaidas cnpj={cnpj} aoTrilha={setTrilha} /> : <ListaDeClientes key={escolhido} modelo={escolhido} />}
     </Pagina>
   )
 }
