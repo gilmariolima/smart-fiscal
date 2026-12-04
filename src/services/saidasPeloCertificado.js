@@ -6,7 +6,7 @@
 
 const { montarChave } = require('../sefaz/consultaProtocolo')
 const { UFS } = require('../sefaz/uf')
-const { classificar, acharUltimo, acharPeriodo, comMemoria, ErroDeConsulta } = require('./numeracaoSaidas')
+const { classificar, acharUltimo, acharPeriodo, comMemoria, ErroDeConsulta, FOLGA_FURO } = require('./numeracaoSaidas')
 
 // A pausa (da empresa ou da fila) ou o fechamento do app chegou no meio de uma consulta.
 class Interrompido extends Error {}
@@ -130,17 +130,24 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     return { cliente, serie: automatica ? 'auto' : String(Number(serie)) }
   }
 
-  // Séries que a empresa usa: as das notas do app e, das prováveis (0 a 9), as em que o nº 1 existe na SEFAZ.
+  // Séries que a empresa usa: as das notas do app e, das prováveis (0 a 9), as em que um dos primeiros números existe
+  // na SEFAZ. Não basta o nº 1: ele pode ter sido inutilizado ou rejeitado (AMORA: série 1 começa no nº 2).
   async function seriesDaEmpresa(cliente, consulta) {
     const usadas = new Set()
     for (const s of sql.seriesDaTabela.all(cliente.id)) usadas.add(String(Number(s.serie)))
     for (const n of sql.seriesDasNotas.all(cliente.id, cliente.cnpj)) usadas.add(String(Number(n.serie)))
     for (const s of SERIES_PROVAVEIS) {
       if (usadas.has(s)) continue
-      const r = await consultorDe(cliente, consulta, s)(1)
-      if (r.tipo === 'parar') throw new ErroDeConsulta(r.mensagem, true)
-      if (r.tipo === 'erro') throw new ErroDeConsulta(r.mensagem, false, !!r.rede)
-      if (r.tipo === 'existe' || r.tipo === 'antiga') usadas.add(s)
+      const consultar = consultorDe(cliente, consulta, s)
+      for (let n = 1; n <= FOLGA_FURO; n++) {
+        const r = await consultar(n)
+        if (r.tipo === 'parar') throw new ErroDeConsulta(r.mensagem, true)
+        if (r.tipo === 'erro') throw new ErroDeConsulta(r.mensagem, false, !!r.rede)
+        if (r.tipo === 'existe' || r.tipo === 'antiga') {
+          usadas.add(s)
+          break
+        }
+      }
     }
     return [...usadas].sort((a, b) => Number(a) - Number(b))
   }

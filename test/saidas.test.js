@@ -353,6 +353,16 @@ test('buscar sem série acha as séries que a empresa usa e põe um pedido por s
   assert.deepEqual(saidas.listarPeriodos().map((p) => [p.serie, p.situacao]).sort(), [['1', 'concluido'], ['6', 'concluido']])
 })
 
+test('série cujo nº 1 não existe (inutilizado) é achada pelos números seguintes', async (t) => {
+  // Caso real (AMORA, 04/12): série 1 começa no nº 2; o nº 1 dá 217.
+  const { db, id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([2, 100, '2607'], [101, 160, '2608']) } })
+  t.after(limpar)
+  const r = await saidas.pedirPeriodo({ clienteId: id, de: '2608', ate: '2608' })
+  assert.deepEqual(r.series?.map((s) => [s.serie, s.primeiro, s.ultimo]), [['1', 101, 160]], JSON.stringify(r))
+  await saidas.procurar()
+  assert.equal(naFila(db).length, 60)
+})
+
 test('série sem nota no período não vira pedido; empresa sem nota em nenhuma: nenhuma nota no período', async (t) => {
   const { id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([1, 100, 'antiga'], [101, 160, '2608']), 6: faixas([1, 50, '2607']) } })
   t.after(limpar)
