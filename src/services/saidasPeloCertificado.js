@@ -252,7 +252,8 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
       }
     }
     if (naFila) {
-      if (emCurso) procuraPendente = tipoEmCurso !== 'procura' || procuraPendente
+      // Com uma procura rodando, ela pode já ter passado do ponto de ver pedidos novos: garante outra logo depois.
+      if (emCurso) procuraPendente = true
       else setImmediate(() => procurar().catch((e) => logger.warn('Saídas por período falharam', { erro: e.message })))
     }
     return { naFila, recusadas }

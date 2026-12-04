@@ -2519,6 +2519,22 @@ test('saídas por período de várias empresas: põe na espera e diz quem ficou 
   assert.equal((await pedir('/api/saidas/periodos', { method: 'POST', body: { cnpjs: [CNPJ_MOCK_OK], de: '2020-01', ate: mes } })).status, 400)
 })
 
+test('saídas por período: tirar a pausa da empresa faz a busca que esperava andar na hora', async (t) => {
+  // Caso real (AMORA, 04/12): buscou com a empresa pausada; ao continuar, os pedidos ficavam "esperando a vez".
+  const { pedir } = await montar(t, { SAIDAS_INTERVALO_MS: '0' })
+  const hoje = new Date()
+  const mes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
+  await pedir('/api/busca-antiga/cliente-pausa', { method: 'POST', body: { cnpj: CNPJ_MOCK_OK, pausada: true } })
+  assert.equal((await pedir('/api/saidas/periodos', { method: 'POST', body: { cnpjs: [CNPJ_MOCK_OK], de: mes, ate: mes } })).corpo.naFila, 1)
+  const situacoes = async () => (await pedir('/api/saidas')).corpo.periodos.map((p) => p.situacao)
+  await new Promise((ok) => setTimeout(ok, 100))
+  assert.deepEqual(await situacoes(), ['na-espera'])
+  await pedir('/api/busca-antiga/cliente-pausa', { method: 'POST', body: { cnpj: CNPJ_MOCK_OK, pausada: false } })
+  let agora = []
+  for (let i = 0; i < 100 && (agora = await situacoes()).includes('na-espera'); i++) await new Promise((ok) => setTimeout(ok, 50))
+  assert.ok(!agora.includes('na-espera'), `continuou esperando: ${agora}`)
+})
+
 test('saídas por período: sem série, busca em todas as séries da empresa', async (t) => {
   const { pedir } = await montar(t, { SAIDAS_INTERVALO_MS: '0' })
   const hoje = new Date()

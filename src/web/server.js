@@ -676,8 +676,11 @@ function criarApp({ ctx, agendador, estoque, atualizacao, escolherPasta, exigirP
     const cliente = sql.clientePorCnpj.get(String(req.body?.cnpj || '').replace(/\D/g, ''))
     if (!cliente) throw new ErroHttp(404, 'Cliente não encontrado.')
     ctx.buscaAntiga.pausarCliente(cliente.id, req.body?.pausada === true)
+    // Continuar: as buscas de saída da empresa que esperavam voltam a andar agora, não no próximo horário.
+    if (req.body?.pausada !== true) andarSaidas()
     res.json({ ok: true })
   })
+  const andarSaidas = () => ctx.saidas?.procurar().catch((e) => logger.warn('Saídas por período falharam', { erro: e.message }))
 
   // Saídas pelo certificado: descoberta das chaves das NF-e de saída pelo número (consulta de protocolo, cStat 613).
   const clienteDasSaidas = (req) => {
@@ -776,6 +779,7 @@ function criarApp({ ctx, agendador, estoque, atualizacao, escolherPasta, exigirP
   app.post('/api/busca-antiga/continuar', (req, res) => {
     exigirLocalBusca(req)
     ctx.buscaAntiga.continuar()
+    andarSaidas()
     res.json({ ok: true })
   })
 

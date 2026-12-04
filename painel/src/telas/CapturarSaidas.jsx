@@ -38,7 +38,8 @@ function Estado({ cor, girando, children }) {
 }
 
 function Situacao({ c, parado, intervaloS }) {
-  const ativo = c.pedidos.find((p) => ATIVO.has(p.situacao))
+  // A busca que está rodando vale mais que a que espera atrás dela.
+  const ativo = c.pedidos.find((p) => p.situacao === 'procurando') || c.pedidos.find((p) => ATIVO.has(p.situacao))
   if (c.pendentes > 0) {
     const estado = parado ? 'Pausado' : estadoDaEmpresa(c)
     const baixando = estado === 'Baixando'
