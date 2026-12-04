@@ -27,24 +27,48 @@ function montarEmpresas(saidas, estado) {
   })
 }
 
+// Estado na cor dele; quem está sendo procurado ou baixando agora ganha o círculo girando.
+function Estado({ cor, girando, children }) {
+  return (
+    <span className={`saidas-estado saidas-estado-${cor}`}>
+      {girando && <span className="saidas-girando" aria-hidden="true" />}
+      {children}
+    </span>
+  )
+}
+
 function Situacao({ c, parado, intervaloS }) {
   const ativo = c.pedidos.find((p) => ATIVO.has(p.situacao))
-  if (c.pendentes > 0)
+  if (c.pendentes > 0) {
+    const estado = parado ? 'Pausado' : estadoDaEmpresa(c)
+    const baixando = estado === 'Baixando'
     return (
       <span className="saidas-situacao">
         <Barra feito={c.total - c.pendentes} total={c.total} />
         <span className="sem-quebra">
-          {estadoDaEmpresa(c)} · <ContaDaEmpresa feito={c.total - c.pendentes} total={c.total} pendentes={c.pendentes} parado={parado} intervaloS={intervaloS} />
+          <Estado cor={baixando ? 'verde' : parado ? 'cinza' : 'ambar'} girando={baixando}>
+            {estado}
+          </Estado>{' '}
+          · <ContaDaEmpresa feito={c.total - c.pendentes} total={c.total} pendentes={c.pendentes} parado={parado} intervaloS={intervaloS} />
         </span>
       </span>
     )
-  if (ativo) return <span>{c.pausada ? 'Pausado' : primeiraMaiuscula(situacaoDoPedido(ativo))}</span>
+  }
+  if (ativo) {
+    if (parado) return <Estado cor="cinza">Pausado</Estado>
+    const procurandoAgora = c.procurando && ativo.situacao === 'procurando'
+    return (
+      <Estado cor={procurandoAgora ? 'azul' : 'ambar'} girando={procurandoAgora}>
+        {primeiraMaiuscula(situacaoDoPedido(ativo))}
+      </Estado>
+    )
+  }
   const comErro = c.pedidos.find((p) => p.situacao === 'erro')
-  if (comErro) return <span className="busca-erro">{comErro.erro || 'Erro'}</span>
+  if (comErro) return <Estado cor="vermelho">{comErro.erro || 'Erro'}</Estado>
   if (c.total > 0)
     return (
       <span>
-        Concluído · {plural(c.d.baixadas, 'baixada', 'baixadas')}
+        <Estado cor="verde">Concluído</Estado> · {plural(c.d.baixadas, 'baixada', 'baixadas')}
         {c.problemas > 0 && <span className="busca-erro"> · {plural(c.problemas, 'problema', 'problemas')}</span>}
       </span>
     )

@@ -3639,3 +3639,47 @@ a.botao-icone {
   width: 120px;
   flex: none;
 }
+
+/* Estado de cada empresa nas saídas: na cor dele; procurando ou baixando agora, com o círculo girando */
+.saidas-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.saidas-estado-verde {
+  color: var(--ok);
+}
+
+.saidas-estado-azul {
+  color: var(--azul);
+}
+
+.saidas-estado-ambar {
+  color: var(--pend);
+}
+
+.saidas-estado-cinza {
+  color: #475467;
+}
+
+.saidas-estado-vermelho {
+  color: var(--erro);
+}
+
+.saidas-girando {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saidas-girando {
+    animation: none;
+  }
+}
