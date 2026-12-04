@@ -56,7 +56,7 @@ function Situacao({ c, parado, intervaloS }) {
 function resumoDoPedido(r, de, ate) {
   const meses = intervaloDeMeses(de, ate)
   const fora = r.recusadas.map((x) => `${x.nome || formatarCnpj(x.cnpj)} (${x.motivo.replace(/\.$/, '').toLowerCase()})`)
-  const naFila = r.naFila ? `${plural(r.naFila, 'empresa na fila', 'empresas na fila')} para ${meses}: o app acha as notas de uma por vez e baixa uma por minuto.` : ''
+  const naFila = r.naFila ? `${plural(r.naFila, 'empresa na fila', 'empresas na fila')} para ${meses}.` : ''
   return [naFila, fora.length ? `Ficaram de fora: ${fora.join('; ')}.` : ''].filter(Boolean).join(' ')
 }
 
@@ -264,10 +264,12 @@ export default function CapturarSaidas({ cnpj, aoTrilha }) {
           {aviso}
         </div>
       )}
-      <div className="saidas-topo">
-        <span className="apagado">NF-e de saída pela SVRS: o app acha as notas de cada empresa e baixa uma por minuto.</span>
-        <Andamento estado={estado} agora={agora} aoPausar={() => acaoGeral('pausar')} aoContinuar={() => acaoGeral('continuar')} />
-      </div>
+      {/* Só aparece com a fila inteira pausada (pela Busca por chave): sem isso não haveria como continuar daqui. */}
+      {estado?.pausada && (
+        <div className="saidas-topo">
+          <Andamento estado={estado} agora={agora} aoPausar={() => acaoGeral('pausar')} aoContinuar={() => acaoGeral('continuar')} />
+        </div>
+      )}
       {conteudo}
     </section>
   )
