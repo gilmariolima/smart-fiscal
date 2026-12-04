@@ -1,6 +1,6 @@
 {
   "name": "smart-fiscal",
-  "version": "1.18.2",
+  "version": "1.18.3",
   "private": true,
   "description": "Smart Fiscal",
   "type": "commonjs",
