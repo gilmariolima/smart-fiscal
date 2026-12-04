@@ -96,6 +96,15 @@ test('acharUltimo com partida que a SEFAZ não conhece recomeça do 1', async ()
   assert.equal(await acharUltimo(consultar, { partida: 705 }), 120)
 })
 
+test('acharUltimo não para num furo grande logo depois da última: testa +10 a +70 à frente', async () => {
+  // 1 a 100, pula 101 a 130 (subida para no 128, dentro do furo), volta no 131 até 140.
+  const { consultar } = sefaz([[1, 100, '2606'], [131, 140, '2607']])
+  assert.equal(await acharUltimo(consultar), 140)
+  // Furo maior que 70 continua sem ser atravessado (é o limite combinado).
+  const longe = sefaz([[1, 100, '2606'], [181, 190, '2607']])
+  assert.equal(await acharUltimo(longe.consultar), 100)
+})
+
 test('acharUltimo atravessa furo de mais de 5 números', async () => {
   const { consultar } = sefaz([[1, 1000, '2606']], { sem: Array.from({ length: 21 }, (_, i) => 760 + i) })
   assert.equal(await acharUltimo(consultar), 1000)

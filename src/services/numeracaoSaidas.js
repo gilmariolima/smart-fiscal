@@ -7,6 +7,8 @@
 const FOLGA_FURO = 5
 const MAXIMO_NUMERO = 999999999 // nNF tem 9 dígitos
 const SONDAS_DE_FURO = 8
+// Números testados à frente da que parece ser a última nota (furo grande logo depois dela).
+const SALTOS_A_FRENTE = [10, 20, 30, 40, 50, 60, 70]
 
 // parar: 656 (para a procura inteira); rede: sem conexão com a SEFAZ (passageiro, tenta de novo depois).
 class ErroDeConsulta extends Error {
@@ -95,6 +97,11 @@ async function acharUltimo(consultar, { partida = 0 } = {}) {
         const n = de + Math.floor((vao * i) / (SONDAS_DE_FURO + 1))
         if (n > baixo + FOLGA_FURO && n < altoDaSubida && existe(await c(n))) depois = n
       }
+    }
+    // Antes de dar a numeração por encerrada: a empresa pode ter pulado uma faixa (troca de emissor, inutilização).
+    for (let i = 0; depois === null && i < SALTOS_A_FRENTE.length; i++) {
+      const n = baixo + SALTOS_A_FRENTE[i]
+      if (n <= MAXIMO_NUMERO && existe(await c(n))) depois = n
     }
     if (depois === null) return baixo
     base = depois
