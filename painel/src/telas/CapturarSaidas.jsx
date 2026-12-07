@@ -57,10 +57,12 @@ function Situacao({ c, parado, intervaloS }) {
   }
   if (ativo) {
     if (parado) return <Estado cor="cinza">Pausado</Estado>
-    const procurandoAgora = c.procurando && ativo.situacao === 'procurando'
+    // A descoberta das séries roda com o pedido ainda "na espera": quem está sendo procurado agora é a empresa.
+    const procurandoAgora = c.procurando
+    const texto = procurandoAgora && ativo.primeiro == null ? situacaoDoPedido({ ...ativo, situacao: 'procurando', erro: null }) : situacaoDoPedido(ativo)
     return (
-      <Estado cor={procurandoAgora ? 'azul' : 'ambar'} girando={procurandoAgora}>
-        {primeiraMaiuscula(situacaoDoPedido(ativo))}
+      <Estado cor={procurandoAgora ? 'azul' : ativo.erro ? 'vermelho' : 'ambar'} girando={procurandoAgora}>
+        {primeiraMaiuscula(texto)}
       </Estado>
     )
   }

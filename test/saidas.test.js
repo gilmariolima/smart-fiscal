@@ -363,6 +363,25 @@ test('série cujo nº 1 não existe (inutilizado) é achada pelos números segui
   assert.equal(naFila(db).length, 60)
 })
 
+test('uma falha de conexão passageira é consultada de novo e não derruba o pedido da fila', async (t) => {
+  // Caso real (INGETI, 07/12): connect ETIMEDOUT na SVRS uma vez em dezenas; o pedido recomeçava a cada 5 min e nunca terminava.
+  let falhou = 0
+  const { db, id, saidas, agendados, limpar } = montar({
+    ligado: false,
+    ultimoNoApp: 0,
+    meses: tresMeses(),
+    resposta: (n) => (n === 3 && falhou++ === 0 ? { erro: 'Sem resposta da SEFAZ: connect ETIMEDOUT 4.201.99.36:443' } : null),
+  })
+  t.after(limpar)
+  assert.equal(saidas.pedirVarios({ clienteIds: [id], de: '2608', ate: '2608' }).naFila, 1)
+  await new Promise((ok) => setImmediate(ok))
+  await esperarParar(saidas)
+  assert.ok(falhou >= 2, 'o nº 3 é consultado de novo depois da falha')
+  assert.deepEqual([pedido(db).situacao, pedido(db).erro], ['concluido', null])
+  assert.equal(naFila(db).length, 60)
+  assert.equal(agendados.length, 0)
+})
+
 test('série sem nota no período não vira pedido; empresa sem nota em nenhuma: nenhuma nota no período', async (t) => {
   const { id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([1, 100, 'antiga'], [101, 160, '2608']), 6: faixas([1, 50, '2607']) } })
   t.after(limpar)

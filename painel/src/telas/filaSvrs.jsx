@@ -98,9 +98,10 @@ export function intervaloDeMeses(de, ate) {
 }
 
 export function situacaoDoPedido(p) {
-  if (p.situacao === 'na-espera') return 'esperando a vez'
+  // Erro de um pedido que segue ativo (sem conexão: tenta de novo sozinho) aparece no lugar do "esperando".
+  if (p.situacao === 'na-espera') return p.erro || 'esperando a vez'
   if (p.situacao === 'procurando') {
-    if (p.primeiro == null) return p.serie === 'auto' ? 'procurando as séries e o período…' : 'procurando o período…'
+    if (p.primeiro == null) return p.erro || (p.serie === 'auto' ? 'procurando as séries e o período…' : 'procurando o período…')
     // O trecho consultado inclui a margem de segurança: mostra a porcentagem e quantas já foram para a fila.
     const pct = Math.min(100, Math.floor(((p.proximo - p.primeiro) / (p.ultimo - p.primeiro + 1)) * 100))
     const texto = `achando notas · ${pct}% · ${plural(p.achadas, 'na fila', 'na fila')}`
@@ -131,7 +132,7 @@ export function EmAndamento({ periodos, aoMudar, aoErro, titulo = 'Em andamento'
               {intervaloDeMeses(p.de, p.ate)}
               {p.serie !== 'auto' ? ` · série ${p.serie}` : ''}
             </span>
-            <span className={p.situacao === 'erro' ? 'busca-erro' : 'apagado'}>{situacaoDoPedido(p)}</span>
+            <span className={p.situacao === 'erro' || (p.situacao === 'na-espera' && p.erro) ? 'busca-erro' : 'apagado'}>{situacaoDoPedido(p)}</span>
             <span className="busca-acoes">
               {p.situacao === 'erro' && <BotaoIcone icone="fa-rotate-right" dica="Tentar de novo" onClick={() => acao('/api/saidas/periodo/retomar', p.id)} />}
               <BotaoIcone icone="fa-xmark" dica="Excluir" perigo onClick={() => acao('/api/saidas/periodo/excluir', p.id)} />

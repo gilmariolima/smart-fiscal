@@ -16,6 +16,9 @@ const MARGEM_DO_TRECHO = 20
 // Sem conexão com a SEFAZ: o pedido continua em andamento e tenta de novo depois deste tempo.
 const RETOMAR_MS = 5 * 60 * 1000
 const SEM_CONEXAO = 'Sem conexão com a SEFAZ: tenta de novo em 5 min'
+// Queda de conexão passageira (connect ETIMEDOUT uma vez em dezenas): consulta de novo antes de desistir do pedido.
+const TENTATIVAS_SEM_REDE = 3
+const ESPERA_SEM_REDE_MS = 10 * 1000
 const SEFAZ_PROPRIA = ['AM', 'BA', 'GO', 'MG', 'MS', 'MT', 'PE', 'PR', 'RS', 'SP']
 // Séries testadas quando o pedido não diz a série (as que aparecem nas notas do app entram sempre).
 const SERIES_PROVAVEIS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
@@ -77,10 +80,15 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     const aamm = aammDe(agora())
     return async (n) => {
       clienteProcurado = cliente.id
-      if (interromper(cliente)) throw new Interrompido()
-      await esperarVez()
-      if (interromper(cliente)) throw new Interrompido()
-      return classificar(await consulta.consultar(montarChave({ cUF, aamm, cnpj: cliente.cnpj, serie, numero: n })))
+      const chave = montarChave({ cUF, aamm, cnpj: cliente.cnpj, serie, numero: n })
+      for (let tentativa = 1; ; tentativa++) {
+        if (interromper(cliente)) throw new Interrompido()
+        await (tentativa === 1 ? esperarVez() : dormir(ESPERA_SEM_REDE_MS))
+        if (interromper(cliente)) throw new Interrompido()
+        const r = classificar(await consulta.consultar(chave))
+        if (r.tipo !== 'erro' || !r.rede || tentativa >= TENTATIVAS_SEM_REDE) return r
+        logger.warn('Saídas por período: SEFAZ sem resposta, consultando de novo', { cnpj: cliente.cnpj, numero: n, erro: r.mensagem })
+      }
     }
   }
 
