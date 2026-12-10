@@ -39,6 +39,8 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     seriesDasNotas: db.prepare(`SELECT serie, MAX(CAST(numero AS INTEGER)) AS ultimo FROM notas
       WHERE cliente_id = ? AND modelo = 'nfe' AND emitente_cnpj = ? AND serie IS NOT NULL AND numero IS NOT NULL GROUP BY serie`),
     cliente: db.prepare('SELECT * FROM clientes WHERE id = ?'),
+    gravarPartida: db.prepare(`INSERT INTO saidas_series (cliente_id, serie, ultimo_numero) VALUES (?, ?, ?)
+      ON CONFLICT (cliente_id, serie) DO UPDATE SET ultimo_numero = excluded.ultimo_numero`),
   }
   const noPrazo = (c) => !c.cert_validade || new Date(c.cert_validade) >= agora()
   const atendido = (c) => !!UFS[String(c.uf || '').toUpperCase()] && !SEFAZ_PROPRIA.includes(String(c.uf).toUpperCase())
@@ -61,7 +63,25 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     return sql.clientes
       .all()
       .filter((c) => noPrazo(c) && atendido(c))
-      .map((c) => ({ cnpj: c.cnpj, nome: c.apelido || c.razao_social, pausada: !!c.busca_pausada, procurando: clienteProcurado === c.id }))
+      .map((c) => ({ cnpj: c.cnpj, nome: c.apelido || c.razao_social, pausada: !!c.busca_pausada, procurando: clienteProcurado === c.id, partidas: partidasDe(c.id) }))
+  }
+
+  const partidasDe = (clienteId) =>
+    sql.seriesDaTabela
+      .all(clienteId)
+      .map((s) => ({ serie: String(Number(s.serie)), numero: s.ultimo_numero }))
+      .sort((a, b) => Number(a.serie) - Number(b.serie))
+
+  /**
+   * Nº de uma nota recente da série, informado pelo escritório: vira o ponto de partida da busca. Serve para empresa
+   * antiga, em que os primeiros números da série já não existem na SEFAZ e o app ainda não tem nota emitida por ela.
+   */
+  function definirPartida({ clienteId, serie, numero }) {
+    if (!/^\d{1,3}$/.test(String(serie ?? '').trim())) throw new Error('Série: use um número de 0 a 999.')
+    const n = Number(String(numero ?? '').trim())
+    if (!Number.isInteger(n) || n < 1 || n > 999999999) throw new Error('Informe o número de uma nota (1 a 999.999.999).')
+    if (!sql.cliente.get(clienteId)) throw new Error('Esta empresa não foi encontrada.')
+    sql.gravarPartida.run(clienteId, String(Number(serie)), n)
   }
 
   // Para no meio quando o app fecha, quando a empresa é pausada ou quando a fila inteira é pausada.
@@ -174,6 +194,8 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
   async function trechoDoPeriodo(cliente, consulta, serie, de, ate) {
     const consultar = comMemoria(consultorDe(cliente, consulta, serie))
     const ultimo = await acharUltimo(consultar, { partida: partidaDe(cliente, serie) })
+    // A numeração fica guardada: a próxima busca da série (de qualquer mês) começa da última nota achada.
+    if (ultimo) sql.gravarPartida.run(cliente.id, serie, ultimo)
     return ultimo ? acharPeriodo(consultar, { de, ate, ultimo }) : null
   }
 
@@ -384,7 +406,7 @@ function criarSaidas({ db, config, logger, buscaAntiga, fabricaConsulta, dormir 
     return emCurso || Promise.resolve()
   }
 
-  return { listar, procurar, parar, rodando: () => !!emCurso, janela, pedirPeriodo, pedirVarios, excluirPeriodo, retomarPeriodo, listarPeriodos }
+  return { listar, definirPartida, procurar, parar, rodando: () => !!emCurso, janela, pedirPeriodo, pedirVarios, excluirPeriodo, retomarPeriodo, listarPeriodos }
 }
 
 module.exports = { criarSaidas }

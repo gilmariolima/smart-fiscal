@@ -2485,6 +2485,16 @@ test('saídas por período: buscar, listar, validar e excluir', async (t) => {
   assert.equal((await pedir('/api/saidas/periodo/excluir', { method: 'POST', body: { id: 9999 } })).status, 404)
 })
 
+test('saídas: guardar o nº de uma nota recente da empresa (ponto de partida da busca)', async (t) => {
+  const { pedir } = await montar(t, { SAIDAS_INTERVALO_MS: '0' })
+  const r = await pedir('/api/saidas/partida', { method: 'POST', body: { cnpj: CNPJ_MOCK_OK, serie: '1', numero: '15100' } })
+  assert.equal(r.status, 200, JSON.stringify(r.corpo))
+  const eu = (await pedir('/api/saidas')).corpo.clientes.find((c) => c.cnpj === CNPJ_MOCK_OK)
+  assert.deepEqual(eu.partidas, [{ serie: '1', numero: 15100 }])
+  assert.equal((await pedir('/api/saidas/partida', { method: 'POST', body: { cnpj: CNPJ_MOCK_OK, serie: '1', numero: 'x' } })).status, 400)
+  assert.equal((await pedir('/api/saidas/partida', { method: 'POST', body: { cnpj: '99888777000166', serie: '1', numero: 10 } })).status, 404)
+})
+
 test('fila de downloads: empresa com saídas sendo achadas aparece como "achando notas"', async (t) => {
   const { ctx, pedir } = await montar(t, { SAIDAS_INTERVALO_MS: '0' })
   const id = ctx.db.prepare('SELECT id FROM clientes WHERE cnpj = ?').pluck().get(CNPJ_MOCK_OK)

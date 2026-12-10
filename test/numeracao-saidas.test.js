@@ -109,3 +109,10 @@ test('acharUltimo atravessa furo de mais de 5 números', async () => {
   const { consultar } = sefaz([[1, 1000, '2606']], { sem: Array.from({ length: 21 }, (_, i) => 760 + i) })
   assert.equal(await acharUltimo(consultar), 1000)
 })
+
+test('acharPeriodo com os primeiros números apagados da SEFAZ: desce a partir do último e não passa por eles', async () => {
+  // Caso real (AQUACLARA, 09/12): série 1 com nº 1 a 5000 dando 217 (aqui até o 9999), nº 10000 de 03/2023 e 11/2026 do 15071 ao 15166.
+  const { consultar, chamadas } = sefaz([[10000, 13999, 'antiga'], [14000, 15070, '2610'], [15071, 15166, '2611']])
+  assert.deepEqual(await acharPeriodo(consultar, { de: '2611', ate: '2611', ultimo: 15166 }), { primeiro: 15071, ultimo: 15166, foraDaJanela: false })
+  assert.ok(Math.min(...chamadas) >= 10000, `consultou o nº ${Math.min(...chamadas)}`)
+})

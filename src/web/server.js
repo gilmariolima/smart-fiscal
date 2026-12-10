@@ -739,6 +739,17 @@ function criarApp({ ctx, agendador, estoque, atualizacao, escolherPasta, exigirP
     }
     res.json({ naFila: r.naFila, recusadas })
   })
+  // Nº de uma nota recente da empresa: ponto de partida da busca quando os primeiros números já não existem na SEFAZ.
+  app.post('/api/saidas/partida', (req, res) => {
+    exigirLocalBusca(req)
+    const cliente = clienteDasSaidas(req)
+    try {
+      ctx.saidas.definirPartida({ clienteId: cliente.id, serie: req.body?.serie, numero: req.body?.numero })
+    } catch (e) {
+      throw new ErroHttp(400, e.message)
+    }
+    res.json({ ok: true })
+  })
   app.post('/api/saidas/periodo/retomar', (req, res) => {
     exigirLocalBusca(req)
     if (!ctx.saidas.retomarPeriodo(Number(req.body?.id) || 0)) throw new ErroHttp(404, 'Pedido com erro não encontrado.')

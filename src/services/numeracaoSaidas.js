@@ -123,14 +123,39 @@ async function pontoQueExiste(c, m, lo, hi) {
   throw new ErroDeConsulta(`numeração com furo grande perto do nº ${m}`)
 }
 
+// Número que existe perto de `m` (o próprio, os 5 seguintes até `hi`, os 5 anteriores), ou null.
+async function existeOuNada(c, m, hi) {
+  for (let n = m; n <= Math.min(hi, m + FOLGA_FURO); n++) {
+    const r = await c(n)
+    if (existe(r)) return { n, r }
+  }
+  for (let n = m - 1; n >= Math.max(1, m - FOLGA_FURO); n--) {
+    const r = await c(n)
+    if (existe(r)) return { n, r }
+  }
+  return null
+}
+
 /** Primeiro e último número com mês em [de, ate] (AAMM), dentro de [1, ultimo]; null sem nota no período. */
 async function acharPeriodo(consultar, { de, ate, ultimo }) {
   const c = comMemoria(consultar)
   const desdeDe = (r) => r.tipo === 'existe' && r.aamm >= de
   const ateAte = (r) => r.tipo === 'antiga' || r.aamm <= ate
 
+  // O período está perto do último (no máximo 6 meses atrás): desce dele dobrando o passo até uma nota de antes do
+  // período e busca só daí para cima. Empresa antiga tem os primeiros números apagados da SEFAZ (217): a busca
+  // binária desde o nº 1 cairia nesse trecho como num furo grande (AQUACLARA, 09/12).
+  let piso = 1
+  for (let passo = 1; ultimo - passo >= 1; passo *= 2) {
+    const p = await existeOuNada(c, ultimo - passo, ultimo)
+    if (!p || !desdeDe(p.r)) {
+      piso = p ? p.n : ultimo - passo
+      break
+    }
+  }
+
   let primeiro = null
-  for (let lo = 1, hi = ultimo; lo <= hi; ) {
+  for (let lo = piso, hi = ultimo; lo <= hi; ) {
     const p = await pontoQueExiste(c, Math.floor((lo + hi) / 2), lo, hi)
     if (!p) break
     if (desdeDe(p.r)) {

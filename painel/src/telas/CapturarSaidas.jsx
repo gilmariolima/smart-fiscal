@@ -76,7 +76,13 @@ function Situacao({ c, parado, intervaloS }) {
       </span>
     )
   const ultimo = c.pedidos[0]
-  if (ultimo) return <span className="apagado">{intervaloDeMeses(ultimo.de, ultimo.ate)}: {situacaoDoPedido(ultimo)}</span>
+  if (ultimo)
+    return (
+      <span className="apagado">
+        {intervaloDeMeses(ultimo.de, ultimo.ate)}: {situacaoDoPedido(ultimo)}
+        {ultimo.erro === 'nenhuma nota no período' && !c.partidas?.length && ' · se a empresa tem saídas, abra a pasta dela e informe o nº de uma nota recente'}
+      </span>
+    )
   return <span className="apagado">Nada buscado</span>
 }
 
@@ -206,6 +212,49 @@ function Lista({ empresas, janela, estado, aoMudar, aoErro }) {
   )
 }
 
+// Empresa antiga: os primeiros números da série já não existem na SEFAZ e o app não acha a série sozinho. O nº de uma
+// nota recente (do DANFE, do sistema da empresa ou do SPED) vira o ponto de partida da busca.
+function PartidaDaEmpresa({ c, aoMudar, aoErro }) {
+  const [serie, setSerie] = useState('1')
+  const [numero, setNumero] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  async function guardar(e) {
+    e.preventDefault()
+    setEnviando(true)
+    try {
+      await api.post('/api/saidas/partida', { cnpj: c.cnpj, serie, numero })
+      setNumero('')
+      aoMudar()
+    } catch (erro) {
+      aoErro(erro.message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+  return (
+    <form className="saidas-partida" onSubmit={guardar}>
+      <div className="saidas-meses">
+        <label className="campo">
+          <span>Série</span>
+          <input value={serie} onChange={(e) => setSerie(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" size={4} />
+        </label>
+        <label className="campo">
+          <span>Nº de uma nota recente</span>
+          <input value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, '').slice(0, 9))} inputMode="numeric" size={12} placeholder="Ex.: 15100" />
+        </label>
+        <button type="submit" className="botao botao-claro" disabled={!serie || !numero || enviando}>
+          {enviando ? 'Guardando…' : 'Guardar'}
+        </button>
+      </div>
+      <p className="apagado">
+        {c.partidas?.length
+          ? `A busca começa de: ${c.partidas.map((p) => `série ${p.serie}, nº ${inteiro(p.numero)}`).join('; ')}.`
+          : 'Use quando a busca disser "nenhuma nota no período" e a empresa tiver NF-e de saída: empresa antiga não tem mais as primeiras notas na SEFAZ.'}
+      </p>
+    </form>
+  )
+}
+
 function Empresa({ c, estado, aoMudar, aoErro, recarregar }) {
   const parado = c.pausada || !!estado?.pausada
   return (
@@ -217,6 +266,7 @@ function Empresa({ c, estado, aoMudar, aoErro, recarregar }) {
         <BotaoPausaEmpresa c={c} aoMudar={(m) => (m ? aoErro(m) : aoMudar())} />
       </div>
       <EmAndamento periodos={c.pedidos} aoMudar={aoMudar} aoErro={aoErro} titulo="Buscas por período" semNome />
+      <PartidaDaEmpresa c={c} aoMudar={aoMudar} aoErro={aoErro} />
       {c.total > 0 ? <Notas cnpj={c.cnpj} direcao="saida" pausada={parado} d={c.d} recarregarEstado={recarregar} /> : <p className="apagado">Nenhuma NF-e de saída desta empresa na fila.</p>}
     </div>
   )

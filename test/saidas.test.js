@@ -441,3 +441,47 @@ test('buscar de novo o mesmo período sem série, com ele em andamento, é recus
   await saidas.pedirPeriodo({ clienteId: id, de: '2608', ate: '2608' })
   await assert.rejects(saidas.pedirPeriodo({ clienteId: id, de: '2608', ate: '2608' }), /pedido igual/)
 })
+
+test('empresa antiga (nº 1 a 5 já não existem): com o nº de uma nota recente informado, a busca acha a série', async (t) => {
+  // Caso real (AQUACLARA, 09/12): série 1 de 11/2026 vai do nº 15071 ao 15166; os primeiros números dão 217.
+  const { db, id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([15000, 15070, '2607'], [15071, 15166, '2608']) } })
+  t.after(limpar)
+  assert.deepEqual(await saidas.pedirPeriodo({ clienteId: id, de: '2608', ate: '2608' }), { nenhuma: true, motivo: 'nenhuma nota no período' })
+  saidas.definirPartida({ clienteId: id, serie: '001', numero: '15100' })
+  assert.deepEqual(saidas.listar()[0].partidas, [{ serie: '1', numero: 15100 }])
+  const r = await saidas.pedirPeriodo({ clienteId: id, de: '2608', ate: '2608' })
+  assert.deepEqual(r.series?.map((s) => [s.serie, s.primeiro, s.ultimo]), [['1', 15071, 15166]], JSON.stringify(r))
+  await saidas.procurar()
+  assert.equal(naFila(db).length, 96)
+})
+
+test('nº de nota recente: valida série e número, e um novo substitui o anterior da série', async (t) => {
+  const { id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0 })
+  t.after(limpar)
+  assert.throws(() => saidas.definirPartida({ clienteId: id, serie: 'abc', numero: 10 }), /Série/)
+  assert.throws(() => saidas.definirPartida({ clienteId: id, serie: '1', numero: 0 }), /número/)
+  assert.throws(() => saidas.definirPartida({ clienteId: id, serie: '1', numero: '1000000000' }), /número/)
+  assert.throws(() => saidas.definirPartida({ clienteId: 999, serie: '1', numero: 10 }), /empresa/)
+  saidas.definirPartida({ clienteId: id, serie: '1', numero: 10 })
+  saidas.definirPartida({ clienteId: id, serie: '1', numero: 20 })
+  saidas.definirPartida({ clienteId: id, serie: '2', numero: 5 })
+  assert.deepEqual(saidas.listar()[0].partidas, [{ serie: '1', numero: 20 }, { serie: '2', numero: 5 }])
+})
+
+test('com a partida de novembro, outubro é achado voltando a numeração, sem informar de novo', async (t) => {
+  const { id, saidas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([14000, 14999, 'antiga'], [15000, 15070, '2607'], [15071, 15166, '2608']) } })
+  t.after(limpar)
+  saidas.definirPartida({ clienteId: id, serie: '1', numero: 15100 })
+  const r = await saidas.pedirPeriodo({ clienteId: id, de: '2607', ate: '2607' })
+  assert.deepEqual(r.series?.map((s) => [s.serie, s.primeiro, s.ultimo]), [['1', 15000, 15070]], JSON.stringify(r))
+})
+
+test('a busca guarda a última nota achada de cada série (a próxima começa dela)', async (t) => {
+  const { id, saidas, consultas, limpar } = montar({ ligado: false, ultimoNoApp: 0, porSerie: { 1: faixas([1, 100, '2607'], [101, 160, '2608']) } })
+  t.after(limpar)
+  await saidas.pedirPeriodo({ clienteId: id, de: '2608', ate: '2608' })
+  assert.deepEqual(saidas.listar()[0].partidas, [{ serie: '1', numero: 160 }])
+  consultas.length = 0
+  await saidas.pedirPeriodo({ clienteId: id, de: '2607', ate: '2607', serie: '1' })
+  assert.equal(consultas[0], 160, 'a segunda busca começa da última achada, não do nº 1')
+})
