@@ -13,10 +13,10 @@ const { montarAmbiente } = require('./apoio/ambiente')
 const { gerarPfx } = require('./apoio/certificado')
 const { CNPJ_MOCK_OK } = require('../src/sefaz/mock-client')
 
-function montar(t) {
+function montar(t, extra = {}) {
   const pastaCerts = fs.mkdtempSync(path.join(os.tmpdir(), 'nfe-proc-'))
   t.after(() => fs.rmSync(pastaCerts, { recursive: true, force: true }))
-  const amb = montarAmbiente({ config: { pastaCerts, masterKey: 'a'.repeat(64) } })
+  const amb = montarAmbiente({ config: { pastaCerts, masterKey: 'a'.repeat(64) }, ...extra })
   t.after(amb.limpar)
   const clientes = criarServicoClientes(amb.deps)
   return { amb, clientes, config: amb.deps.config, db: amb.db }
@@ -48,7 +48,8 @@ test('vários procuradores; o mesmo certificado duas vezes é recusado', (t) => 
 })
 
 test('procurador vencido é recusado no cadastro', (t) => {
-  const { clientes } = montar(t)
+  // A validade do certificado gerado conta da data de hoje: o relógio do app também precisa ser o de hoje.
+  const { clientes } = montar(t, { agora: () => new Date() })
   assert.throws(() => clientes.adicionarProcurador({ pfx: ecpf('X', 's', { diasValidade: -60 }).pfx, senha: 's' }), /vencido/i)
 })
 
