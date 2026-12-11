@@ -4,6 +4,7 @@
 // Cada aba: { nome, colunas: [títulos], linhas: [[valores]] }.
 // Valor número → célula numérica com formato de moeda; texto AAAA-MM-DD... → data dd/mm/aaaa; resto → texto.
 // O cabeçalho fica em negrito, congelado e com filtro.
+// Ou { nome, xml }, com a aba já montada (usada pelo Fator R).
 
 const { PassThrough } = require('node:stream')
 const archiver = require('archiver')
@@ -53,17 +54,18 @@ const nomeDeAba = (nome, i) => String(nome || `Aba ${i + 1}`).replace(/[\\/:*?[\
 
 const ESTILOS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-  + '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>'
+  + '<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="mmm\-yy"/><numFmt numFmtId="167" formatCode="&quot;R$&quot;\ #,##0.00"/></numFmts>'
   + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-  + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+  + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills>'
   + '<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
-  + '<cellXfs count="4"><xf/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/></cellXfs>'
+  + '<cellXfs count="7"><xf/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/><xf fillId="2" applyFill="1"/><xf numFmtId="166" fillId="2" applyNumberFormat="1" applyFill="1"/><xf numFmtId="167" applyNumberFormat="1"/></cellXfs>'
   + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
   + '</styleSheet>'
 
 /** @param {{ nome: string, colunas: string[], linhas: any[][] }[]} abas @returns {Promise<Buffer>} */
 function montarXlsx(abas) {
   const nomes = abas.map((a, i) => nomeDeAba(a.nome, i))
+  const comFiltro = abas.map((a, i) => (a.xml ? '' : `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${escapar(nomes[i])}'!$A$1:$${coluna(a.colunas.length - 1)}$${a.linhas.length + 1}</definedName>`)).join('')
   const arquivos = {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -79,7 +81,7 @@ function montarXlsx(abas) {
       + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
       + nomes.map((n, i) => `<sheet name="${escapar(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')
       + '</sheets>'
-      + `<definedNames>${abas.map((a, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${escapar(nomes[i])}'!$A$1:$${coluna(a.colunas.length - 1)}$${a.linhas.length + 1}</definedName>`).join('')}</definedNames>`
+      + (comFiltro ? `<definedNames>${comFiltro}</definedNames>` : '')
       + '</workbook>',
     'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -87,7 +89,7 @@ function montarXlsx(abas) {
       + `<Relationship Id="rId${abas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml': ESTILOS,
   }
-  abas.forEach((a, i) => (arquivos[`xl/worksheets/sheet${i + 1}.xml`] = aba(a)))
+  abas.forEach((a, i) => (arquivos[`xl/worksheets/sheet${i + 1}.xml`] = a.xml || aba(a)))
 
   return new Promise((resolve, reject) => {
     const partes = []
@@ -103,4 +105,4 @@ function montarXlsx(abas) {
   })
 }
 
-module.exports = { montarXlsx }
+module.exports = { montarXlsx, serieExcel, escapar, nomeDeAba }

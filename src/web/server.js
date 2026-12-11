@@ -130,7 +130,7 @@ function criarApp({ ctx, agendador, estoque, atualizacao, escolherPasta, exigirP
   // Importar XMLs: só no próprio PC (grava na pasta) e recusa antes de ler um corpo de até 64 MB.
   const jsonImportacao = express.json({ limit: LIMITE_IMPORTACAO })
   app.use('/api', (req, res, next) => {
-    if (req.method !== 'POST' || req.path !== '/importar') return next()
+    if (req.method !== 'POST' || !['/importar', '/fator-r/importar'].includes(req.path)) return next()
     if (!ehLocal(req)) return res.status(403).json({ erro: 'A importação só pode ser feita no próprio computador do sistema.' })
     jsonImportacao(req, res, (err) => {
       if (err?.type === 'entity.too.large') return res.status(413).json({ erro: 'Arquivos grandes demais para uma importação só. Separe em partes menores.' })
@@ -630,6 +630,33 @@ function criarApp({ ctx, agendador, estoque, atualizacao, escolherPasta, exigirP
     const r = ctx.importacao.importar(arquivos)
     if (r.clientesAfetados.length) ctx.organizador.agendar({ conferirArquivos: true })
     res.json(r)
+  })
+
+  // Fator R: PDFs da folha (Fortes Pessoal) → tabela de 12 meses. O envio passa pela mesma barreira do Importar XMLs.
+  function mesOpcional(valor) {
+    if (valor === undefined || valor === '') return undefined
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(valor))) throw new ErroHttp(400, 'Mês inválido (use AAAA-MM).')
+    return String(valor)
+  }
+  app.get('/api/fator-r', (req, res) => res.json(ctx.fatorR.listar(mesOpcional(req.query.ate))))
+  app.post('/api/fator-r/importar', async (req, res) => {
+    const lista = Array.isArray(req.body?.arquivos) ? req.body.arquivos : []
+    const arquivos = lista.filter((a) => a && typeof a.nome === 'string' && typeof a.base64 === 'string')
+    if (!arquivos.length) throw new ErroHttp(400, 'Arraste ao menos um PDF ou ZIP.')
+    res.json(await ctx.fatorR.importar(arquivos))
+  })
+  app.post('/api/fator-r/excluir', (req, res) => {
+    exigirLocal(req)
+    if (!ctx.fatorR.excluir(String(req.body?.cnpj || ''))) throw new ErroHttp(404, 'Empresa não encontrada no Fator R.')
+    res.json({ ok: true })
+  })
+  app.post('/api/fator-r/planilha', async (req, res) => {
+    const ate = mesOpcional(req.body?.ate)
+    const xlsx = await ctx.fatorR.planilha(ate)
+    if (!xlsx) throw new ErroHttp(404, 'Envie os PDFs da folha antes de baixar o Excel.')
+    res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.attachment(`Fator_R${ate ? `_${ate}` : ''}.xlsx`)
+    res.send(xlsx)
   })
 
   // Inscrição estadual pela consulta cadastro da SEFAZ (botão "Preencher pelo CNPJ" do Converter inventário).

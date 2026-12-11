@@ -2555,3 +2555,18 @@ test('saídas por período: sem série, busca em todas as séries da empresa', a
   assert.equal(r.corpo.series.length, 10)
   assert.equal(r.corpo.estimadas, 200)
 })
+
+// ---------- Fator R ----------
+
+test('fator R: importar só no próprio PC; lista vazia; arquivo estranho volta como ignorado', async (t) => {
+  const { pedir } = await montar(t)
+  assert.deepEqual((await pedir('/api/fator-r')).corpo, { ate: null, empresas: [] })
+  const r = await pedir('/api/fator-r/importar', { method: 'POST', body: { arquivos: [{ nome: 'x.pdf', base64: 'b2k=' }] } })
+  assert.equal(r.status, 200)
+  assert.deepEqual(r.corpo.ignorados, [{ nome: 'x.pdf', motivo: 'pdf-invalido' }])
+  assert.equal((await pedir('/api/fator-r?ate=abc')).status, 400)
+  assert.equal((await pedir('/api/fator-r/planilha', { method: 'POST', body: {} })).status, 404)
+  assert.equal((await pedir('/api/fator-r/importar', { method: 'POST', body: {} })).status, 400)
+  const fora = await montar(t, {}, { ehLocal: () => false })
+  assert.equal((await fora.pedir('/api/fator-r/importar', { method: 'POST', body: { arquivos: [] } })).status, 403)
+})

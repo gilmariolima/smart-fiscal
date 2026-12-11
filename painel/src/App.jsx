@@ -10,6 +10,7 @@ import NotasNovas from './telas/NotasNovas.jsx'
 import Clientes from './telas/Clientes.jsx'
 import Execucoes from './telas/Execucoes.jsx'
 import Exportar from './telas/Exportar.jsx'
+import FatorR from './telas/FatorR.jsx'
 import Importar from './telas/Importar.jsx'
 import BuscaPorChave from './telas/BuscaPorChave.jsx'
 import Backup from './telas/Backup.jsx'
@@ -97,6 +98,7 @@ const rotas = createHashRouter([
       { path: 'clientes/:cnpj/certificado', element: <Cadastro key="certificado" modo="certificado" /> },
       { path: 'clientes/:cnpj/editar', element: <Cadastro key="editar" modo="editar" /> },
       { path: 'escritorio', element: <Cadastro key="escritorio" modo="escritorio" /> },
+      { path: 'fator-r', element: <FatorR /> },
       { path: 'importar', element: <Importar /> },
       { path: 'busca-por-chave', element: <BuscaPorChave /> },
       { path: 'busca-por-chave/:cnpj', element: <BuscaPorChave /> },

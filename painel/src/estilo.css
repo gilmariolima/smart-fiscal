@@ -3691,3 +3691,17 @@ a.botao-icone {
     animation: none;
   }
 }
+
+/* ---------- Fator R ---------- */
+.fator-r-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+
+.fator-r-filtros label:first-child {
+  flex: 1;
+  min-width: 240px;
+}

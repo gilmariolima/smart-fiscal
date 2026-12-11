@@ -16,6 +16,7 @@ const { criarNotasSemCliente } = require('./services/notasSemCliente')
 const { criarBuscaAntiga } = require('./services/buscaAntiga')
 const { criarFabricaSvrs } = require('./sefaz/svrs')
 const { criarFabricaConsulta } = require('./sefaz/consultaProtocolo')
+const { criarFatorR } = require('./services/fatorR')
 const { criarSaidas } = require('./services/saidasPeloCertificado')
 const { criarServicoResumo } = require('./services/resumo')
 const { criarServicoExportacao } = require('./services/exportacao')
@@ -76,6 +77,7 @@ function criarContexto({ config = obterConfig(), logger, nivelConsole = 'info', 
     notasSemCliente: criarNotasSemCliente({ ...deps, importacao }),
     buscaAntiga,
     saidas: criarSaidas({ ...deps, buscaAntiga, fabricaConsulta: criarFabricaConsulta(config) }),
+    fatorR: criarFatorR(deps),
     pastas,
     organizador,
     fechar: () => banco.close(),

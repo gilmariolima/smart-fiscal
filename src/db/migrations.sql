@@ -163,3 +163,15 @@ CREATE TABLE IF NOT EXISTS saidas_periodos (
   criado_em TEXT NOT NULL,
   atualizado_em TEXT NOT NULL
 );
+
+-- Fator R: totais do "Resumo Geral do Mês" da folha (Fortes Pessoal), em centavos, por empresa e mês (AAAA-MM).
+CREATE TABLE IF NOT EXISTS folha_meses (
+  cnpj TEXT NOT NULL,
+  mes TEXT NOT NULL,
+  empresa TEXT NOT NULL,
+  base_inss INTEGER NOT NULL,
+  inss INTEGER NOT NULL,
+  base_fgts INTEGER NOT NULL,
+  fgts INTEGER NOT NULL,
+  PRIMARY KEY (cnpj, mes)
+);

@@ -28,6 +28,10 @@ const GRUPOS = [
     ],
   },
   {
+    titulo: 'Simples Nacional',
+    itens: [{ para: '/fator-r', rotulo: 'Fator R', icone: 'fa-percent' }],
+  },
+  {
     titulo: 'Cadastros',
     itens: [
       { para: '/clientes', rotulo: 'Clientes', icone: 'fa-users' },
