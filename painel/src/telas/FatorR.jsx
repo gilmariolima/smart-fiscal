@@ -44,7 +44,6 @@ const Valor = ({ centavos, falta }) =>
 export default function FatorR() {
   const entrada = useRef(null)
   const [dados, setDados] = useState(null)
-  const [ate, setAte] = useState('')
   const [escolhida, setEscolhida] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [arrastando, setArrastando] = useState(false)
@@ -52,8 +51,8 @@ export default function FatorR() {
   const [resultado, setResultado] = useState(null)
 
   const carregar = useCallback(
-    () => api.get(`/api/fator-r${ate ? `?ate=${ate}` : ''}`).then(setDados, (e) => setErro(e.message)),
-    [ate],
+    () => api.get('/api/fator-r').then(setDados, (e) => setErro(e.message)),
+    [],
   )
   useEffect(() => {
     carregar()
@@ -155,10 +154,6 @@ export default function FatorR() {
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              <span className="rot">Último mês</span>
-              <input className="entrada" type="month" value={dados.ate} onChange={(e) => e.target.value && setAte(e.target.value)} />
             </label>
             <button type="button" className="botao botao-claro" onClick={excluir}>
               Excluir empresa
