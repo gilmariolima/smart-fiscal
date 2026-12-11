@@ -12,7 +12,7 @@ function mesAntes(mes, n) {
   return d.toISOString().slice(0, 7)
 }
 
-// Estilos de planilha.js: 4 = texto no amarelo, 5 = mês no amarelo, 6 = reais.
+// Estilos de planilha.js: 4 = texto no azul, 5 = mês no azul, 6 = reais.
 const texto = (ref, t) => `<c r="${ref}" s="4" t="inlineStr"><is><t>${escapar(t)}</t></is></c>`
 const numero = (ref, v, s) => `<c r="${ref}" s="${s}"><v>${v}</v></c>`
 const reais = (ref, v) => (v === null ? `<c r="${ref}" s="6"/>` : numero(ref, v / 100, 6))

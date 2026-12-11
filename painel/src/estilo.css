@@ -3705,3 +3705,36 @@ a.botao-icone {
   flex: 1;
   min-width: 240px;
 }
+
+.fator-r-copiar {
+  min-width: 112px;
+  justify-content: center;
+}
+
+.planilha {
+  background: #fff;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.planilha th,
+.planilha td {
+  border: 1px solid #c9ced6;
+  padding: 5px 10px;
+}
+
+.planilha th {
+  background: #dbe4ff;
+  color: #000;
+  font-weight: 400;
+  text-align: left;
+}
+
+.planilha tbody th {
+  text-align: right;
+}
+
+.planilha td {
+  min-width: 220px;
+  text-align: right;
+}

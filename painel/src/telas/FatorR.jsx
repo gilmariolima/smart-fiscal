@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Pagina from '../layout/Pagina.jsx'
 import { api } from '../api.js'
 import { bytesBase64 } from '../arquivoBase64.js'
-import { cnpj, dinheiro, mesAno, plural } from '../formato.js'
+import { cnpj, dinheiro, mesAno, NOMES_DOS_MESES, plural } from '../formato.js'
 
 const POR_ENVIO = 20
 
@@ -41,6 +41,13 @@ function Resultado({ r }) {
 const Valor = ({ centavos, falta }) =>
   centavos === null ? <span className="secundario">falta {mesAno(falta)}</span> : dinheiro(centavos / 100)
 
+// "2025-11" → "nov-25", como na planilha
+const mesCurto = (mes) => `${NOMES_DOS_MESES[mes.slice(5) - 1].slice(0, 3).toLowerCase()}-${mes.slice(2, 4)}`
+
+// Salário e Encargos separados por tabulação: colado no Excel, cai nas duas colunas, já como número.
+const paraColar = (linhas) =>
+  linhas.map((l) => [l.salario, l.encargos].map((c) => (c === null ? '' : (c / 100).toFixed(2).replace('.', ','))).join('\t')).join('\r\n')
+
 export default function FatorR() {
   const entrada = useRef(null)
   const [dados, setDados] = useState(null)
@@ -49,6 +56,13 @@ export default function FatorR() {
   const [arrastando, setArrastando] = useState(false)
   const [erro, setErro] = useState('')
   const [resultado, setResultado] = useState(null)
+  const [copiado, setCopiado] = useState(false)
+
+  useEffect(() => {
+    if (!copiado) return undefined
+    const t = setTimeout(() => setCopiado(false), 2000)
+    return () => clearTimeout(t)
+  }, [copiado])
 
   const carregar = useCallback(
     () => api.get('/api/fator-r').then(setDados, (e) => setErro(e.message)),
@@ -92,6 +106,15 @@ export default function FatorR() {
 
   const empresas = dados?.empresas || []
   const empresa = empresas.find((e) => e.cnpj === escolhida) || empresas[0]
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(paraColar(empresa.linhas))
+      setCopiado(true)
+    } catch {
+      setErro('Não deu para copiar. Selecione os valores na tabela e use Ctrl+C.')
+    }
+  }
 
   async function excluir() {
     if (!window.confirm(`Excluir a folha de ${empresa.empresa} do Fator R? Para voltar, será preciso enviar os PDFs de novo.`)) return
@@ -155,34 +178,36 @@ export default function FatorR() {
                 ))}
               </select>
             </label>
+            <button type="button" className="botao botao-azul fator-r-copiar" onClick={copiar}>
+              <i className={`fa-solid ${copiado ? 'fa-check' : 'fa-copy'}`} aria-hidden="true" /> {copiado ? 'Copiado' : 'Copiar'}
+            </button>
             <button type="button" className="botao botao-claro" onClick={excluir}>
               Excluir empresa
             </button>
           </div>
-          <div className="tabela-moldura">
-            <table className="tabela">
-              <thead>
-                <tr>
-                  <th scope="col">Mês/Ano</th>
-                  <th scope="col" className="num">Salário</th>
-                  <th scope="col" className="num">Encargos INSS + FGTS</th>
+          <table className="planilha">
+            <thead>
+              <tr>
+                <th scope="col" colSpan="2">MÊS/ANO</th>
+                <th scope="col">SALARIO</th>
+                <th scope="col">ENCARGOS INSS + FGTS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {empresa.linhas.map((l, n) => (
+                <tr key={l.mes}>
+                  <th scope="row">{n + 1}</th>
+                  <th scope="row">{mesCurto(l.mes)}</th>
+                  <td>
+                    <Valor centavos={l.salario} falta={l.faltaSalario} />
+                  </td>
+                  <td>
+                    <Valor centavos={l.encargos} falta={l.faltaEncargos} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {empresa.linhas.map((l) => (
-                  <tr key={l.mes}>
-                    <td>{mesAno(l.mes)}</td>
-                    <td className="num">
-                      <Valor centavos={l.salario} falta={l.faltaSalario} />
-                    </td>
-                    <td className="num">
-                      <Valor centavos={l.encargos} falta={l.faltaEncargos} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </>
       )}
     </Pagina>
